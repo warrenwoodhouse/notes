@@ -24,7 +24,7 @@
 <link rel="mask-icon" href="https://raw.githubusercontent.com/warrenwoodhouse/favicons/main/notes.ico" color="#FF0000">
 <meta name="theme-color" content="#f39f22" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#090909-translucent" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="https://raw.githubusercontent.com/warrenwoodhouse/warrenwoodhouse/master/site/site.webmanifest" crossorigin="use-credentials" id="manifest-link" />
+<link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" type="image/ico" href="https://raw.githubusercontent.com/warrenwoodhouse/favicons/main/notes.ico" sizes="96x96" />
 <meta name="apple-mobile-web-app-status-bar-style" content="#f39f22-gradient">
 <meta name="apple-touch-fullscreen" content="yes">
@@ -56,8 +56,7 @@
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-    body { font-family: 'Inter', sans-serif; }
+    body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
     /* Custom scrollbars */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #f39f22; }
@@ -92,7 +91,16 @@
 
   <!-- ================= MAIN APP INTERFACE ================= -->
   <div id="app-screen" class="hidden flex-1 flex flex-col min-h-screen">
-    
+    <div id="install-banner" class="hidden bg-indigo-950 border-b border-indigo-700/60 px-4 py-3">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-indigo-100"><i class="fa-solid fa-mobile-screen-button mr-2"></i>Add Warren Notes to your Home Screen for quick access.</p>
+        <div class="flex items-center gap-3">
+          <button onclick="installPWA()" class="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold rounded-lg transition">Add to Home Screen</button>
+          <button onclick="dismissInstallBanner()" aria-label="Dismiss install banner" class="p-1 text-indigo-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+    </div>
+
     <!-- Top Navigation Bar -->
     <header class="bg-slate-800/80 backdrop-blur border-b border-slate-700/60 sticky top-0 z-30 px-4 py-3">
       <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
@@ -115,9 +123,7 @@
 
         <!-- Header Actions -->
         <div class="flex items-center gap-2">
-          <button id="pwa-install-btn" onclick="installPWA()" class="hidden px-3 py-1.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs font-semibold rounded-lg hover:bg-indigo-500/30 transition">
-            <i class="fa-solid fa-download mr-1"></i> Install App
-          </button>
+          <span id="network-status" role="status" class="text-xs text-emerald-400" aria-live="polite">Online</span>
           <button onclick="exportBackup()" title="Export Backup" class="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition">
             <i class="fa-solid fa-file-export"></i>
           </button>
@@ -289,56 +295,61 @@
     let deferredPwaPrompt = null;
     let isPreviewing = false;
 
-    // --- Dynamic PWA Manifest & Service Worker Registration ---
+    // --- PWA installation and offline support ---
     (function initPWA() {
-      // Inline Manifest creation
-      const manifestObj = {
-        name: "Warren Notes - Warren Woodhouse",
-        short_name: "WarrenNotes",
-        start_url: ".",
-        display: "standalone",
-        background_color: "#f39f22",
-        theme_color: "#f39f22",
-        icons: [{
-          src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%236366f1'/><path d='M30 45V35a20 20 0 0 1 40 0v10h5v40H25V45h5zm10 0h20V35a10 10 0 0 0-20 0v10z' fill='white'/></svg>",
-          sizes: "192x192 512x512",
-          type: "image/svg+xml"
-        }]
-      };
-      const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
-      document.getElementById('manifest-link').href = URL.createObjectURL(manifestBlob);
-
-      // Inline Service Worker registration for offline support
       if ('serviceWorker' in navigator) {
-        const swCode = `
-          const CACHE_NAME = 'warren-notes-v1';
-          self.addEventListener('install', e => {
-            e.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(['./'])));
-          });
-          self.addEventListener('fetch', e => {
-            e.respondWith(caches.match(e.request).then(res => res || fetch(e.request)));
-          });
-        `;
-        const swBlob = new Blob([swCode], { type: 'application/javascript' });
-        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(err => console.log('SW setup skipped:', err));
+        navigator.serviceWorker.register('./service-worker.js')
+          .catch(err => console.error('Service worker registration failed:', err));
       }
+
+      const isInstalled = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      if (!isInstalled && localStorage.getItem('install-banner-dismissed') !== 'true') {
+        document.getElementById('install-banner').classList.remove('hidden');
+      }
+
+      updateNetworkStatus();
     })();
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPwaPrompt = e;
-      document.getElementById('pwa-install-btn').classList.remove('hidden');
+      document.getElementById('install-banner').classList.remove('hidden');
     });
 
-    function installPWA() {
+    window.addEventListener('appinstalled', () => {
+      deferredPwaPrompt = null;
+      document.getElementById('install-banner').classList.add('hidden');
+    });
+
+    async function installPWA() {
       if (deferredPwaPrompt) {
-        deferredPwaPrompt.prompt();
-        deferredPwaPrompt.userChoice.then(() => {
-          deferredPwaPrompt = null;
-          document.getElementById('pwa-install-btn').classList.add('hidden');
-        });
+        await deferredPwaPrompt.prompt();
+        const choice = await deferredPwaPrompt.userChoice;
+        deferredPwaPrompt = null;
+        if (choice.outcome === 'accepted') {
+          document.getElementById('install-banner').classList.add('hidden');
+        }
+        return;
       }
+
+      alert('To install Warren Notes, use your browser menu and choose “Add to Home Screen” or “Install app”. On iPhone or iPad, open the Share menu in Safari and select “Add to Home Screen”.');
     }
+
+    function dismissInstallBanner() {
+      localStorage.setItem('install-banner-dismissed', 'true');
+      document.getElementById('install-banner').classList.add('hidden');
+    }
+
+    function updateNetworkStatus() {
+      const status = document.getElementById('network-status');
+      const online = navigator.onLine;
+      status.textContent = online ? 'Online' : 'Offline — notes saved on this device';
+      status.classList.toggle('text-emerald-400', online);
+      status.classList.toggle('text-amber-300', !online);
+    }
+
+    window.addEventListener('online', updateNetworkStatus);
+    window.addEventListener('offline', updateNetworkStatus);
 
     // --- WebCrypto Encryption Engine (AES-256-GCM + PBKDF2) ---
     async function getKey(passcode, salt) {

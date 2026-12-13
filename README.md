@@ -1,7 +1,8 @@
-# notes
-A note taking Progressive Web Application that I’ve created that lets you save private notes and open them later safely and securely.
+# Warren Notes
+A note-taking Progressive Web Application that stores private notes encrypted on the current device.
 
-# install
-[CLICK HERE](https://warrenwoodhouse.github.io/notes) to visit the website then select **SHARE** on your browser on your phone or device then select **ADD TO HOME SCREEN** to add the app on your Home Screen on your phone or device.
+## Install
+Visit [Warren Notes](https://warrenwoodhouse.github.io/notes) and select **Add to Home Screen** in the app banner. If your browser does not support the install prompt, use its menu; on iPhone or iPad, use Safari's **Share → Add to Home Screen**.
 
-Unfortunately, it is a <span title="Progressive Web Application, a type of software application on the phone that acts as a type of non-installed shortcut which has limited flexibility.">PWA</span> app which means it can’t be accessed while offline.
+## Offline use
+After the first successful online visit, the app shell and resources are cached for offline use, including when opened from the Home Screen. Notes continue to be encrypted and saved in that browser's local storage; offline edits stay on that device until you export a backup. Keep a backup if you use multiple devices or clear browser data.
