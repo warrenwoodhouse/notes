@@ -280,6 +280,7 @@
 
         <div class="flex justify-end gap-3 pt-2 border-t border-slate-800">
           <button type="button" onclick="closeNoteModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-lg transition">Cancel</button>
+          <button type="button" onclick="shareCurrentNote()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-lg transition"><i class="fa-solid fa-share-nodes mr-1"></i> Share</button>
           <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg shadow-lg shadow-indigo-600/30 transition">Save Encrypted</button>
         </div>
       </form>
@@ -660,6 +661,33 @@
         }
       };
       fileReader.readAsText(e.target.files[0]);
+    }
+
+    async function shareCurrentNote() {
+      const title = document.getElementById('note-title-input').value.trim() || 'Untitled note';
+      const category = document.getElementById('note-category-input').value;
+      const body = document.getElementById('note-body-input').value;
+      const content = `# ${title}\n\nCategory: ${category}\n\n${body}`;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text: content });
+        } catch (err) {
+          if (err.name !== 'AbortError') {
+            console.error('Could not share note:', err);
+            alert('The note could not be shared. Try exporting it instead.');
+          }
+        }
+        return;
+      }
+
+      const filename = title.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '') || 'note';
+      const downloadUrl = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }));
+      const downloadLink = document.createElement('a');
+      downloadLink.href = downloadUrl;
+      downloadLink.download = `${filename}.md`;
+      downloadLink.click();
+      setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
     }
 
     function escapeHTML(str) {
