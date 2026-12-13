@@ -103,7 +103,7 @@
 
     <!-- Top Navigation Bar -->
     <header class="bg-slate-800/80 backdrop-blur border-b border-slate-700/60 sticky top-0 z-30 px-4 py-3">
-      <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-3">
           <span class="p-2 bg-indigo-600 text-white rounded-lg"><i class="fa-solid fa-vault"></i></span>
           <h1 class="font-bold text-lg hidden sm:block tracking-wide">Warren Notes</h1>
@@ -124,6 +124,9 @@
         <!-- Header Actions -->
         <div class="flex items-center gap-2">
           <span id="network-status" role="status" class="text-xs text-emerald-400" aria-live="polite">Online</span>
+          <button id="github-connect-btn" onclick="connectGitHub()" class="px-2 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold rounded-lg transition">Connect GitHub</button>
+          <button id="github-sync-btn" onclick="syncGitHubVault()" title="Upload an encrypted backup" class="hidden px-2 py-1.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs rounded-lg hover:bg-indigo-500/30 transition"><i class="fa-solid fa-cloud-arrow-up"></i></button>
+          <span id="github-sync-status" role="status" aria-live="polite" class="hidden md:inline text-xs text-slate-400">GitHub not linked</span>
           <button onclick="exportBackup()" title="Export Backup" class="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition">
             <i class="fa-solid fa-file-export"></i>
           </button>
@@ -295,6 +298,11 @@
     let currentCategoryFilter = 'all';
     let deferredPwaPrompt = null;
     let isPreviewing = false;
+    const GITHUB_SYNC_API = 'https://warren-notes-sync.YOUR_ACCOUNT.workers.dev';
+    let githubSessionToken = sessionStorage.getItem('github-sync-session');
+    let githubSyncTimer = null;
+    let githubSyncInProgress = false;
+    let githubSyncRequested = false;
 
     // --- PWA installation and offline support ---
     (function initPWA() {
@@ -351,6 +359,7 @@
 
     window.addEventListener('online', updateNetworkStatus);
     window.addEventListener('offline', updateNetworkStatus);
+    window.addEventListener('online', scheduleGitHubSync);
 
     // --- WebCrypto Encryption Engine (AES-256-GCM + PBKDF2) ---
     async function getKey(passcode, salt) {
@@ -449,6 +458,7 @@
       document.getElementById('app-screen').classList.remove('hidden');
       document.getElementById('passcode-input').value = '';
       await loadAndDecryptNotes();
+      if (decryptedNotes.length) scheduleGitHubSync();
     }
 
     function lockVault() {
@@ -511,6 +521,7 @@
       localStorage.setItem('vault_notes', JSON.stringify(rawEncryptedNotes));
       closeNoteModal();
       await loadAndDecryptNotes();
+      scheduleGitHubSync();
     }
 
     async function deleteNote(id, event) {
@@ -520,6 +531,7 @@
         rawEncryptedNotes = rawEncryptedNotes.filter(n => n.id !== id);
         localStorage.setItem('vault_notes', JSON.stringify(rawEncryptedNotes));
         await loadAndDecryptNotes();
+        scheduleGitHubSync();
       }
     }
 
@@ -554,17 +566,18 @@
           <div>
             <div class="flex items-start justify-between gap-2 mb-2">
               <h3 class="font-semibold text-slate-100 group-hover:text-indigo-400 transition truncate">${escapeHTML(note.title)}</h3>
-              <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 bg-slate-900 border border-slate-700 rounded text-slate-400">${note.category}</span>
+              <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 bg-slate-900 border border-slate-700 rounded text-slate-400">${escapeHTML(note.category)}</span>
             </div>
             <p class="text-xs text-slate-400 line-clamp-3 leading-relaxed mb-4">${escapeHTML(note.body)}</p>
           </div>
           <div class="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-700/40">
             <span><i class="fa-regular fa-clock mr-1"></i>${dateStr}</span>
-            <button onclick="deleteNote('${note.id}', event)" title="Delete" class="hover:text-rose-400 p-1 transition">
+            <button type="button" data-delete-note title="Delete" class="hover:text-rose-400 p-1 transition">
               <i class="fa-regular fa-trash-can"></i>
             </button>
           </div>
         `;
+        card.querySelector('[data-delete-note]').addEventListener('click', event => deleteNote(note.id, event));
         grid.appendChild(card);
       });
     }
@@ -616,7 +629,7 @@
 
       isPreviewing = !isPreviewing;
       if (isPreviewing) {
-        preview.innerHTML = marked.parse(textarea.value || '*No content*');
+        preview.innerHTML = renderSafeMarkdown(textarea.value || '*No content*');
         textarea.classList.add('hidden');
         preview.classList.remove('hidden');
         btn.innerHTML = `<i class="fa-solid fa-pen mr-1"></i> Edit`;
@@ -651,13 +664,23 @@
       fileReader.onload = async function (event) {
         try {
           const backupObj = JSON.parse(event.target.result);
-          if (backupObj.notes) {
+          if (backupObj.format === 'warren-notes-encrypted-backup' && backupObj.version === 1) {
+            const restored = JSON.parse(await decryptText(backupObj.encryptedVault, masterPasscode));
+            localStorage.setItem('vault_pin_meta', JSON.stringify(restored.pinMeta));
+            localStorage.setItem('vault_notes', JSON.stringify(restored.notes));
+            await loadAndDecryptNotes();
+            scheduleGitHubSync();
+            alert('Encrypted GitHub backup imported successfully!');
+          } else if (backupObj.notes) {
+            localStorage.setItem('vault_pin_meta', JSON.stringify(backupObj.pinMeta));
             localStorage.setItem('vault_notes', JSON.stringify(backupObj.notes));
             await loadAndDecryptNotes();
+            scheduleGitHubSync();
             alert("Backup imported successfully!");
           }
         } catch (err) {
-          alert("Invalid backup file.");
+          console.error('Backup import failed:', err);
+          alert("Could not import backup. Check the file and make sure the vault is unlocked with the correct passcode.");
         }
       };
       fileReader.readAsText(e.target.files[0]);
@@ -689,6 +712,239 @@
       downloadLink.click();
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
     }
+
+    function renderSafeMarkdown(markdown) {
+      const template = document.createElement('template');
+      template.innerHTML = marked.parse(escapeHTML(markdown));
+
+      template.content.querySelectorAll('img').forEach(image => {
+        image.replaceWith(document.createTextNode(image.alt || ''));
+      });
+      template.content.querySelectorAll('a').forEach(link => {
+        const href = link.getAttribute('href') || '';
+        let protocol = '';
+        try {
+          protocol = new URL(href, location.href).protocol;
+        } catch {
+          link.replaceWith(...link.childNodes);
+          return;
+        }
+        if (!['http:', 'https:', 'mailto:'].includes(protocol)) {
+          link.replaceWith(...link.childNodes);
+          return;
+        }
+        for (const attribute of [...link.attributes]) {
+          if (attribute.name !== 'href') link.removeAttribute(attribute.name);
+        }
+        link.setAttribute('rel', 'noopener noreferrer');
+      });
+      return template.innerHTML;
+    }
+
+    function githubSyncConfigured() {
+      return !GITHUB_SYNC_API.includes('YOUR_ACCOUNT');
+    }
+
+    function setGitHubStatus(message, state = 'idle') {
+      const status = document.getElementById('github-sync-status');
+      status.textContent = message;
+      status.classList.toggle('text-emerald-400', state === 'success');
+      status.classList.toggle('text-amber-300', state === 'pending');
+      status.classList.toggle('text-rose-400', state === 'error');
+      status.classList.toggle('text-slate-400', state === 'idle');
+    }
+
+    async function connectGitHub() {
+      if (!githubSyncConfigured()) {
+        alert('GitHub backup needs to be configured with the Cloudflare Worker URL first.');
+        return;
+      }
+      if (!navigator.onLine) {
+        alert('Connect to the internet to link your GitHub account.');
+        return;
+      }
+      window.location.assign(`${GITHUB_SYNC_API}/auth/login`);
+    }
+
+    async function disconnectGitHub() {
+      if (githubSessionToken && githubSyncConfigured()) {
+        try {
+          await fetch(`${GITHUB_SYNC_API}/api/logout`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${githubSessionToken}` }
+          });
+        } catch (err) {
+          console.error('Could not revoke the GitHub sync session:', err);
+        }
+      }
+      sessionStorage.removeItem('github-sync-session');
+      githubSessionToken = null;
+      document.getElementById('github-sync-btn').classList.add('hidden');
+      const button = document.getElementById('github-connect-btn');
+      button.textContent = 'Connect GitHub';
+      button.onclick = connectGitHub;
+      setGitHubStatus('GitHub not linked');
+    }
+
+    async function refreshGitHubStatus() {
+      const button = document.getElementById('github-connect-btn');
+      if (!githubSyncConfigured()) {
+        setGitHubStatus('GitHub sync not configured');
+        return;
+      }
+      if (!githubSessionToken) {
+        button.textContent = 'Connect GitHub';
+        button.onclick = connectGitHub;
+        document.getElementById('github-sync-btn').classList.add('hidden');
+        setGitHubStatus('GitHub not linked');
+        return;
+      }
+
+      button.textContent = 'Disconnect GitHub';
+      button.onclick = disconnectGitHub;
+      document.getElementById('github-sync-btn').classList.remove('hidden');
+      try {
+        const response = await fetch(`${GITHUB_SYNC_API}/api/me`, {
+          headers: { Authorization: `Bearer ${githubSessionToken}` }
+        });
+        const result = await response.json();
+        if (response.status === 401) {
+          sessionStorage.removeItem('github-sync-session');
+          githubSessionToken = null;
+          button.textContent = 'Connect GitHub';
+          button.onclick = connectGitHub;
+          document.getElementById('github-sync-btn').classList.add('hidden');
+          setGitHubStatus('GitHub session expired; reconnect', 'error');
+          return;
+        }
+        if (!response.ok) {
+          setGitHubStatus(result.error === 'repo_not_private'
+            ? 'warrennotes must remain private'
+            : 'Could not verify GitHub backup', 'error');
+          return;
+        }
+        button.textContent = 'Disconnect GitHub';
+        button.onclick = disconnectGitHub;
+        document.getElementById('github-sync-btn').classList.remove('hidden');
+        setGitHubStatus(`Private repo: ${result.repository}`, 'success');
+      } catch (err) {
+        console.error('Could not verify GitHub sync status:', err);
+        setGitHubStatus('Could not verify GitHub backup', 'error');
+      }
+    }
+
+    async function handleGitHubAuthRedirect() {
+      const params = new URLSearchParams(window.location.hash.slice(1));
+      const ticket = params.get('github_ticket');
+      const authError = params.get('github_error');
+      if (!ticket && !authError) {
+        await refreshGitHubStatus();
+        return;
+      }
+
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+      if (authError) {
+        const messages = {
+          repo_missing: 'Create a private GitHub repository named warrennotes, then connect again.',
+          repo_not_private: 'The warrennotes repository must be private. No notes were uploaded.',
+          install_permission: 'Install the GitHub App on warrennotes with Contents read/write permission.',
+          setup_failed: 'GitHub connection failed. Check the GitHub App setup and try again.'
+        };
+        setGitHubStatus(messages[authError] || 'GitHub connection failed', 'error');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${GITHUB_SYNC_API}/auth/exchange`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticket })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.sessionToken) throw new Error(result.error || 'Could not finish GitHub connection');
+        githubSessionToken = result.sessionToken;
+        sessionStorage.setItem('github-sync-session', githubSessionToken);
+        await refreshGitHubStatus();
+        if (masterPasscode && decryptedNotes.length) scheduleGitHubSync();
+      } catch (err) {
+        console.error('Could not complete GitHub connection:', err);
+        setGitHubStatus('GitHub connection failed; try again', 'error');
+      }
+    }
+
+    function scheduleGitHubSync() {
+      if (!githubSessionToken || !masterPasscode) return;
+      clearTimeout(githubSyncTimer);
+      githubSyncTimer = setTimeout(() => syncGitHubVault(), 1200);
+    }
+
+    async function syncGitHubVault() {
+      if (!githubSessionToken || !masterPasscode) return;
+      if (!navigator.onLine) {
+        setGitHubStatus('Saved locally; sync pending', 'pending');
+        return;
+      }
+      if (githubSyncInProgress) {
+        githubSyncRequested = true;
+        return;
+      }
+
+      const notes = JSON.parse(localStorage.getItem('vault_notes') || '[]');
+      githubSyncInProgress = true;
+      const passcode = masterPasscode;
+      setGitHubStatus('Uploading encrypted backup…', 'pending');
+      try {
+        const pinMeta = JSON.parse(localStorage.getItem('vault_pin_meta') || 'null');
+        const encryptedVault = await encryptText(JSON.stringify({ version: 1, pinMeta, notes }), passcode);
+        const response = await fetch(`${GITHUB_SYNC_API}/api/sync`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${githubSessionToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ version: 1, encryptedVault })
+        });
+        const result = await response.json();
+        if (response.status === 401) {
+          sessionStorage.removeItem('github-sync-session');
+          githubSessionToken = null;
+          document.getElementById('github-sync-btn').classList.add('hidden');
+          const button = document.getElementById('github-connect-btn');
+          button.textContent = 'Connect GitHub';
+          button.onclick = connectGitHub;
+          throw new Error('GitHub session expired; reconnect');
+        }
+        if (!response.ok) {
+          throw new Error(result.error === 'repo_not_private'
+            ? 'warrennotes is public; no backup was uploaded'
+            : result.error === 'backup_file_conflict'
+              ? 'Backup file conflict; existing repository file was not overwritten'
+              : result.error === 'backup_too_large'
+                ? 'Encrypted backup is too large to upload'
+                : result.error === 'github_upload_failed'
+                  ? 'GitHub rejected the encrypted backup'
+                  : 'GitHub backup failed');
+        }
+        setGitHubStatus('Backed up to private warrennotes', 'success');
+      } catch (err) {
+        console.error('GitHub backup failed; local notes are unchanged:', err);
+        setGitHubStatus(err.message === 'GitHub session expired; reconnect' ||
+          err.message === 'warrennotes is public; no backup was uploaded' ||
+          err.message === 'Backup file conflict; existing repository file was not overwritten' ||
+          err.message === 'Encrypted backup is too large to upload' ||
+          err.message === 'GitHub rejected the encrypted backup'
+          ? err.message
+          : 'Backup failed; notes remain on this device', 'error');
+      } finally {
+        githubSyncInProgress = false;
+        if (githubSyncRequested) {
+          githubSyncRequested = false;
+          scheduleGitHubSync();
+        }
+      }
+    }
+
+    handleGitHubAuthRedirect();
 
     function escapeHTML(str) {
       return str.replace(/[&<>'"]/g, 
