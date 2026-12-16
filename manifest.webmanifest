@@ -9,9 +9,9 @@
   "theme_color": "#f39f22",
   "icons": [
     {
-      "src": "./app-icon.svg",
+      "src": "./favicon.png",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/png+xml",
       "purpose": "any maskable"
     }
   ]
