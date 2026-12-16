@@ -3,7 +3,7 @@ const APP_ROOT = new URL('./', self.registration.scope);
 const APP_FILES = [
   APP_ROOT.href,
   new URL('manifest.webmanifest', APP_ROOT).href,
-  new URL('app-icon.svg', APP_ROOT).href
+  new URL('favicon.png', APP_ROOT).href
 ];
 const EXTERNAL_ASSETS = [
   'https://cdn.tailwindcss.com/',
