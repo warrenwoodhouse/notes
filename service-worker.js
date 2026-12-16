@@ -1,5 +1,5 @@
 const CACHE_NAME = 'warren-notes-v2';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './favicon.png'];
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './favicon.png', './app-icon.svg'];
 const EXTERNAL_ASSETS = [
   'https://cdn.tailwindcss.com/',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
