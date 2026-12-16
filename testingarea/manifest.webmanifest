@@ -2,16 +2,16 @@
   "name": "Warren Notes - Warren Woodhouse",
   "short_name": "Warren Notes",
   "description": "A private, encrypted notes app that works offline.",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "",
+  "scope": "",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#4f46e5",
   "icons": [
     {
-      "src": "./app-icon.png",
+      "src": "favicon.ico",
       "sizes": "any",
-      "type": "image/png+xml",
+      "type": "image/ico+xml",
       "purpose": "any maskable"
     }
   ]
