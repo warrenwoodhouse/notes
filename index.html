@@ -67,6 +67,16 @@
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
 
+  <div id="install-banner" class="hidden sticky top-0 z-[60] bg-indigo-950 border-b border-indigo-700/60 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-indigo-100"><i class="fa-solid fa-mobile-screen-button mr-2"></i>Add Warren Notes to your Home Screen for quick, offline access.</p>
+      <div class="flex items-center gap-3">
+        <button onclick="installPWA()" class="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold rounded-lg transition">Add to Home Screen</button>
+        <button onclick="dismissInstallBanner()" aria-label="Dismiss install banner" class="p-1 text-indigo-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= AUTH / UNLOCK SCREEN ================= -->
   <div id="auth-screen" class="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 p-8 rounded-2xl shadow-2xl max-w-md w-full text-center">
@@ -74,7 +84,7 @@
         <i class="fa-solid fa-user-lock text-3xl"></i>
       </div>
       <h1><a href="https://warrenwoodhouse.github.io/notes"><img src="https://raw.githubusercontent.com/warrenwoodhouse/logos/main/logos-notes-small-white.png"></a></h1>
-      <h2 class="text-2x1 font-bold mb-2">PWA App by Warren Woodhouse. &copy;2026 <a href="https://warrenwoodhouse.blogspot.com/">Warren Woodhouse</a>.</h2>
+      <h2 id="auth-title" class="text-2x1 font-bold mb-2">PWA App by Warren Woodhouse. &copy;2026 <a href="https://warrenwoodhouse.blogspot.com/">Warren Woodhouse</a>.</h2>
       <p class="text-slate-400 text-sm mb-6" id="auth-subtitle">Enter your master passcode to decrypt your private notes.</p>
       
       <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-4">
@@ -92,16 +102,6 @@
 
   <!-- ================= MAIN APP INTERFACE ================= -->
   <div id="app-screen" class="hidden flex-1 flex flex-col min-h-screen">
-    <div id="install-banner" class="hidden bg-indigo-950 border-b border-indigo-700/60 px-4 py-3" padding-top="100px">
-      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-indigo-100"><i class="fa-solid fa-mobile-screen-button mr-2"></i>Add Warren Notes to your Home Screen for quick access.</p>
-        <div class="flex items-center gap-3">
-          <button onclick="installPWA()" class="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold rounded-lg transition">Add to Home Screen</button>
-          <button onclick="dismissInstallBanner()" aria-label="Dismiss install banner" class="p-1 text-indigo-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-      </div>
-    </div>
-
     <!-- Top Navigation Bar -->
     <header class="bg-slate-800/80 backdrop-blur border-b border-slate-700/60 sticky top-0 z-30 px-4 py-3">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
@@ -128,6 +128,9 @@
           <button id="github-connect-btn" onclick="connectGitHub()" class="px-2 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold rounded-lg transition">Connect GitHub</button>
           <button id="github-sync-btn" onclick="syncGitHubVault()" title="Upload an encrypted backup" class="hidden px-2 py-1.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs rounded-lg hover:bg-indigo-500/30 transition"><i class="fa-solid fa-cloud-arrow-up"></i></button>
           <span id="github-sync-status" role="status" aria-live="polite" class="hidden md:inline text-xs text-slate-400">GitHub not linked</span>
+          <button onclick="openSyncPicker()" title="Transfer encrypted notes to another device" class="px-2 py-1.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs rounded-lg hover:bg-indigo-500/30 transition">
+            <i class="fa-solid fa-arrows-rotate mr-1"></i><span class="hidden sm:inline">Sync / Transfer</span><span class="sm:hidden">Sync</span>
+          </button>
           <button onclick="exportBackup()" title="Export Backup" class="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition">
             <i class="fa-solid fa-file-export"></i>
           </button>
@@ -225,6 +228,24 @@
     </div>
   </div>
 
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="font-bold text-lg text-white">Sync or transfer notes</h2>
+          <p class="text-sm text-slate-400 mt-1">Create an encrypted transfer file, then send it using your device's share sheet or a file transfer on the same Wi-Fi. Import it on the other device with the same master passcode.</p>
+        </div>
+        <button onclick="closeSyncModal()" aria-label="Close sync dialog" class="text-slate-400 hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-amber-300"><i class="fa-solid fa-circle-info mr-1"></i>This is a manual transfer, not automatic live sync. Newer edits win, and deletions are synchronized.</p>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="exportSyncBundle()" class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg"><i class="fa-solid fa-share-nodes mr-2"></i>Export encrypted file</button>
+        <button onclick="document.getElementById('sync-file-input').click()" class="flex-1 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium rounded-lg"><i class="fa-solid fa-file-import mr-2"></i>Import file</button>
+        <input id="sync-file-input" type="file" accept=".json,application/json" onchange="importSyncBundle(event)" class="hidden">
+      </div>
+    </div>
+  </div>
+
   <!-- ================= NOTE EDITOR MODAL ================= -->
   <div id="note-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-3xl flex flex-col max-h-[90vh] shadow-2xl overflow-hidden">
@@ -233,6 +254,9 @@
       <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
         <h2 id="modal-title" class="font-bold text-lg text-white">Create New Note</h2>
         <div class="flex items-center gap-2">
+          <button id="share-note-btn" onclick="shareCurrentNote()" class="hidden px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-lg border border-slate-700">
+            <i class="fa-solid fa-share-nodes mr-1"></i> Share
+          </button>
           <button id="preview-toggle" onclick="toggleMarkdownPreview()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-lg border border-slate-700">
             <i class="fa-solid fa-eye mr-1"></i> Preview
           </button>
@@ -284,7 +308,6 @@
 
         <div class="flex justify-end gap-3 pt-2 border-t border-slate-800">
           <button type="button" onclick="closeNoteModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-lg transition">Cancel</button>
-          <button type="button" onclick="shareCurrentNote()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-lg transition"><i class="fa-solid fa-share-nodes mr-1"></i> Share</button>
           <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg shadow-lg shadow-indigo-600/30 transition">Save Encrypted</button>
         </div>
       </form>
@@ -313,7 +336,8 @@
       }
 
       const isInstalled = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-      if (!isInstalled && localStorage.getItem('install-banner-dismissed') !== 'true') {
+      const wasDismissed = localStorage.getItem('install-banner-dismissed') === 'true';
+      if (!isInstalled && !wasDismissed) {
         document.getElementById('install-banner').classList.remove('hidden');
       }
 
@@ -323,7 +347,9 @@
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPwaPrompt = e;
-      document.getElementById('install-banner').classList.remove('hidden');
+      if (localStorage.getItem('install-banner-dismissed') !== 'true') {
+        document.getElementById('install-banner').classList.remove('hidden');
+      }
     });
 
     window.addEventListener('appinstalled', () => {
@@ -333,9 +359,10 @@
 
     async function installPWA() {
       if (deferredPwaPrompt) {
-        await deferredPwaPrompt.prompt();
-        const choice = await deferredPwaPrompt.userChoice;
+        const prompt = deferredPwaPrompt;
         deferredPwaPrompt = null;
+        await prompt.prompt();
+        const choice = await prompt.userChoice;
         if (choice.outcome === 'accepted') {
           document.getElementById('install-banner').classList.add('hidden');
         }
@@ -531,6 +558,9 @@
         let rawEncryptedNotes = JSON.parse(localStorage.getItem('vault_notes') || '[]');
         rawEncryptedNotes = rawEncryptedNotes.filter(n => n.id !== id);
         localStorage.setItem('vault_notes', JSON.stringify(rawEncryptedNotes));
+        const deletions = JSON.parse(localStorage.getItem('vault_note_deletions') || '{}');
+        deletions[id] = new Date().toISOString();
+        localStorage.setItem('vault_note_deletions', JSON.stringify(deletions));
         await loadAndDecryptNotes();
         scheduleGitHubSync();
       }
@@ -573,11 +603,17 @@
           </div>
           <div class="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-700/40">
             <span><i class="fa-regular fa-clock mr-1"></i>${dateStr}</span>
-            <button type="button" data-delete-note title="Delete" class="hover:text-rose-400 p-1 transition">
-              <i class="fa-regular fa-trash-can"></i>
-            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" data-share-note title="Share note" class="hover:text-indigo-300 p-1 transition">
+                <i class="fa-solid fa-share-nodes"></i>
+              </button>
+              <button type="button" data-delete-note title="Delete" class="hover:text-rose-400 p-1 transition">
+                <i class="fa-regular fa-trash-can"></i>
+              </button>
+            </div>
           </div>
         `;
+        card.querySelector('[data-share-note]').addEventListener('click', event => shareNote(note, event));
         card.querySelector('[data-delete-note]').addEventListener('click', event => deleteNote(note.id, event));
         grid.appendChild(card);
       });
@@ -614,6 +650,7 @@
       document.getElementById('note-category-input').value = note ? note.category : 'personal';
       document.getElementById('note-body-input').value = note ? note.body : '';
       document.getElementById('modal-title').innerText = note ? 'Edit Note' : 'Create New Note';
+      document.getElementById('share-note-btn').classList.toggle('hidden', !note);
       
       if (isPreviewing) toggleMarkdownPreview();
       document.getElementById('note-modal').classList.remove('hidden');
@@ -669,12 +706,14 @@
             const restored = JSON.parse(await decryptText(backupObj.encryptedVault, masterPasscode));
             localStorage.setItem('vault_pin_meta', JSON.stringify(restored.pinMeta));
             localStorage.setItem('vault_notes', JSON.stringify(restored.notes));
+            localStorage.removeItem('vault_note_deletions');
             await loadAndDecryptNotes();
             scheduleGitHubSync();
             alert('Encrypted GitHub backup imported successfully!');
           } else if (backupObj.notes) {
             localStorage.setItem('vault_pin_meta', JSON.stringify(backupObj.pinMeta));
             localStorage.setItem('vault_notes', JSON.stringify(backupObj.notes));
+            localStorage.removeItem('vault_note_deletions');
             await loadAndDecryptNotes();
             scheduleGitHubSync();
             alert("Backup imported successfully!");
@@ -688,30 +727,135 @@
     }
 
     async function shareCurrentNote() {
-      const title = document.getElementById('note-title-input').value.trim() || 'Untitled note';
-      const category = document.getElementById('note-category-input').value;
-      const body = document.getElementById('note-body-input').value;
-      const content = `# ${title}\n\nCategory: ${category}\n\n${body}`;
+      const id = document.getElementById('note-id').value;
+      const note = decryptedNotes.find(item => item.id === id);
+      if (note) await shareNote(note);
+    }
 
+    async function shareNote(note, event) {
+      if (event) event.stopPropagation();
+      const content = `# ${note.title}\n\nCategory: ${note.category}\n\n${note.body}`;
       if (navigator.share) {
         try {
-          await navigator.share({ title, text: content });
+          await navigator.share({ title: note.title, text: content });
+          return;
         } catch (err) {
-          if (err.name !== 'AbortError') {
-            console.error('Could not share note:', err);
-            alert('The note could not be shared. Try exporting it instead.');
-          }
+          if (err.name === 'AbortError') return;
         }
-        return;
       }
 
-      const filename = title.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '') || 'note';
-      const downloadUrl = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }));
-      const downloadLink = document.createElement('a');
-      downloadLink.href = downloadUrl;
-      downloadLink.download = `${filename}.md`;
-      downloadLink.click();
-      setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      try {
+        await navigator.clipboard.writeText(content);
+        alert('Note copied. You can now paste it into another app.');
+      } catch (err) {
+        const filename = note.title.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '') || 'note';
+        const downloadUrl = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }));
+        const downloadLink = document.createElement('a');
+        downloadLink.href = downloadUrl;
+        downloadLink.download = `${filename}.md`;
+        downloadLink.click();
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      }
+    }
+
+    function openSyncPicker() {
+      const modal = document.getElementById('sync-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSyncModal() {
+      const modal = document.getElementById('sync-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function exportSyncBundle() {
+      const notes = JSON.parse(localStorage.getItem('vault_notes') || '[]');
+      const deletions = JSON.parse(localStorage.getItem('vault_note_deletions') || '{}');
+      const payload = JSON.stringify({ version: 1, notes, deletions });
+      const encryptedPayload = await encryptText(payload, masterPasscode);
+      const bundle = JSON.stringify({ format: 'warren-notes-sync', version: 1, encryptedPayload }, null, 2);
+      const file = new File([bundle], `warren-notes-sync-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        try {
+          await navigator.share({ title: 'Warren Notes encrypted sync', files: [file] });
+          closeSyncModal();
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = file.name;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      closeSyncModal();
+      alert('Encrypted sync file created. Transfer it to your other device and import it there using Sync / Transfer.');
+    }
+
+    async function importSyncBundle(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      try {
+        const bundle = JSON.parse(await file.text());
+        if (bundle.format !== 'warren-notes-sync' || bundle.version !== 1 || !bundle.encryptedPayload) {
+          throw new Error('This is not a Warren Notes sync file.');
+        }
+
+        const payload = JSON.parse(await decryptText(bundle.encryptedPayload, masterPasscode));
+        if (payload.version !== 1 || !Array.isArray(payload.notes) || payload.notes.some(note =>
+          !note || typeof note.id !== 'string' || typeof note.title !== 'string' ||
+          typeof note.category !== 'string' || typeof note.updatedAt !== 'string' ||
+          !Number.isFinite(Date.parse(note.updatedAt)) ||
+          !note.encryptedContent || typeof note.encryptedContent.cipherText !== 'string' ||
+          typeof note.encryptedContent.iv !== 'string' || typeof note.encryptedContent.salt !== 'string'
+        ) || (payload.deletions != null && (
+          typeof payload.deletions !== 'object' || Array.isArray(payload.deletions) ||
+          Object.entries(payload.deletions).some(([id, deletedAt]) =>
+            !id || typeof deletedAt !== 'string' || !Number.isFinite(Date.parse(deletedAt))
+          )
+        ))) {
+          throw new Error('The sync file contents are invalid.');
+        }
+
+        const existing = JSON.parse(localStorage.getItem('vault_notes') || '[]');
+        const merged = new Map(existing.map(note => [note.id, note]));
+        const deletions = new Map(Object.entries(JSON.parse(localStorage.getItem('vault_note_deletions') || '{}')));
+        for (const [id, deletedAt] of Object.entries(payload.deletions || {})) {
+          if (!deletions.has(id) || Date.parse(deletedAt) > Date.parse(deletions.get(id))) {
+            deletions.set(id, deletedAt);
+          }
+        }
+        for (const note of payload.notes) {
+          const deletedAt = deletions.get(note.id);
+          if (deletedAt && Date.parse(deletedAt) >= Date.parse(note.updatedAt)) continue;
+          const current = merged.get(note.id);
+          if (!current || new Date(note.updatedAt) > new Date(current.updatedAt)) merged.set(note.id, note);
+          if (deletedAt && Date.parse(note.updatedAt) > Date.parse(deletedAt)) deletions.delete(note.id);
+        }
+        for (const [id, deletedAt] of deletions) {
+          const current = merged.get(id);
+          if (current && Date.parse(deletedAt) >= Date.parse(current.updatedAt)) merged.delete(id);
+        }
+
+        localStorage.setItem('vault_notes', JSON.stringify([...merged.values()]));
+        localStorage.setItem('vault_note_deletions', JSON.stringify(Object.fromEntries(deletions)));
+        await loadAndDecryptNotes();
+        scheduleGitHubSync();
+        closeSyncModal();
+        alert(`Sync complete. ${payload.notes.length} note${payload.notes.length === 1 ? '' : 's'} received; newer versions were kept.`);
+      } catch (err) {
+        console.error('Sync import failed:', err);
+        alert(err.message === 'Decryption failed. Invalid passcode.'
+          ? 'Could not decrypt this sync file. Both devices must use the same master passcode.'
+          : err.message || 'Invalid sync file.');
+      }
     }
 
     function renderSafeMarkdown(markdown) {
