@@ -18,7 +18,7 @@ Check out my other apps, projects and creations on my GitHub portfolio page by [
 [CLICK HERE](https://warrenwoodhouse.blogspot.com/guidelines) to read the Community Guidelines that govern the comments, sharing rights and forum rules.
 
 # Updates
-[CLICK HERE](https://github.com/warrenwoodhouse/forums/labels/warrennotes) to see Updates, Hot Fixes, Patch Notes and the Roadmap.
+[CLICK HERE](https://github.com/warrenwoodhouse/forums/labels/notes) to see Updates, Hot Fixes, Patch Notes and the Roadmap.
 
 # Blog
 See how far this app came and how it developed into what you see before you. [CLICK HERE](https://warrenwoodhouse.blogspot.com/apps/notes/blog) to read the development blog and learn more about the project. If you’re still interested in reading, check out my publicly available personal notes on my notes blog by [CLICKING HERE](https://warrenwoodhouse.blogspot.com/notes).
@@ -44,7 +44,7 @@ After connection, saving a note uploads a snapshot of the whole vault. The snaps
 This PWA app has built-in encryption technology using AES-256 security encryption, this level of encryption is the safest by any standard. Your notes and data are never processed nor collected.
 
 # Support
-[CLICK HERE](https://github.com/warrenwoodhouse/forums/labels/warrennotes) to join our Community and discuss how you could improve the app, create Bug Reports, file Security Issues and more.
+[CLICK HERE](https://github.com/warrenwoodhouse/forums/labels/notes) to join our Community and discuss how you could improve the app, create Bug Reports, file Security Issues and more.
 
 # Copyright
 App Code and Design &copy;2026-present [Warren Woodhouse](https://warrenwoodhouse.blogspot.com/).
